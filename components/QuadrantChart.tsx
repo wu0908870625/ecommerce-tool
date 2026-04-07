@@ -112,9 +112,9 @@ export default function QuadrantChart({ products, axisConfig, threshold }: Props
           <Tooltip content={<CustomTooltip />} />
           <ReferenceLine x={threshold.x} stroke="#6B7280" strokeDasharray="4 4" strokeWidth={1.5} />
           <ReferenceLine y={threshold.y} stroke="#6B7280" strokeDasharray="4 4" strokeWidth={1.5} />
-          <Scatter data={data} isAnimationActive={false} shape={(props: Record<string, number>) => {
-            const { cx, cy } = props
-            return <circle cx={cx} cy={cy} r={8} fill={props.fill} fillOpacity={0.85} stroke="white" strokeWidth={1.5} />
+          <Scatter data={data} isAnimationActive={false} shape={(props: { cx?: number; cy?: number; fill?: string }) => {
+            const { cx = 0, cy = 0, fill = '#888' } = props
+            return <circle cx={cx} cy={cy} r={8} fill={fill} fillOpacity={0.85} stroke="white" strokeWidth={1.5} />
           }}>
             {data.map((entry, idx) => {
               const q = getQuadrant(entry.x, entry.y, threshold)
