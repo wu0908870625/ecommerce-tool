@@ -1,19 +1,23 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { Product } from '@/lib/types'
+import { Product, ColumnMeta } from '@/lib/types'
 import { parseCSVFile } from '@/lib/csv-parser'
 
 interface Props {
   products: Product[]
-  columns: string[]
+  columns: string[]           // metric columns only (for table)
+  columnMeta: ColumnMeta[]    // all numeric columns (for toggle UI)
   onAdd: () => void
   onUpdate: (id: string, field: string, value: string | number) => void
   onDelete: (id: string) => void
-  onCSVLoad: (products: Product[], columns: string[]) => void
+  onCSVLoad: (products: Product[], columnMetas: ColumnMeta[]) => void
+  onToggleColumn: (key: string) => void
 }
 
-export default function DataInput({ products, columns, onAdd, onUpdate, onDelete, onCSVLoad }: Props) {
+export default function DataInput({
+  products, columns, columnMeta, onAdd, onUpdate, onDelete, onCSVLoad, onToggleColumn,
+}: Props) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [dragOver, setDragOver] = useState(false)
   const [csvError, setCsvError] = useState<string | null>(null)
@@ -27,7 +31,7 @@ export default function DataInput({ products, columns, onAdd, onUpdate, onDelete
     if (result.error) {
       setCsvError(result.error)
     } else {
-      onCSVLoad(result.products, result.columns)
+      onCSVLoad(result.products, result.columnMetas)
     }
   }
 
@@ -38,6 +42,9 @@ export default function DataInput({ products, columns, onAdd, onUpdate, onDelete
     if (file?.name.endsWith('.csv')) handleFile(file)
   }
 
+  // Show column toggle section when CSV has been imported (more columns than default 2)
+  const showColumnToggles = columnMeta.length > 2
+
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
@@ -45,12 +52,12 @@ export default function DataInput({ products, columns, onAdd, onUpdate, onDelete
         <span className="text-xs text-gray-400">{products.length}/50</span>
       </div>
 
-      {/* Product table */}
+      {/* Product table — shows only metric columns */}
       <div className="overflow-x-auto">
         <table className="w-full text-xs border-collapse">
           <thead>
             <tr className="bg-gray-50 border-b border-gray-200">
-              <th className="text-left px-2 py-1.5 font-medium text-gray-600">名稱</th>
+              <th className="text-left px-2 py-1.5 font-medium text-gray-600 min-w-[60px]">名稱</th>
               {columns.map(col => (
                 <th key={col} className="text-left px-2 py-1.5 font-medium text-gray-600 whitespace-nowrap">{col}</th>
               ))}
@@ -72,15 +79,13 @@ export default function DataInput({ products, columns, onAdd, onUpdate, onDelete
                   <td key={col} className="px-2 py-1">
                     <input
                       type="number"
-                      min="1"
-                      max="10"
-                      step="0.1"
+                      step="any"
                       value={product[col] as number ?? ''}
                       onChange={e => {
                         const v = parseFloat(e.target.value)
-                        if (!isNaN(v) && v >= 1 && v <= 10) onUpdate(product.id, col, v)
+                        if (!isNaN(v)) onUpdate(product.id, col, v)
                       }}
-                      className="w-14 text-xs bg-transparent focus:outline-none focus:bg-blue-50 rounded px-1 text-center"
+                      className="w-16 text-xs bg-transparent focus:outline-none focus:bg-blue-50 rounded px-1 text-center"
                     />
                   </td>
                 ))}
@@ -136,6 +141,37 @@ export default function DataInput({ products, columns, onAdd, onUpdate, onDelete
 
       {csvError && (
         <p className="text-xs text-red-500 bg-red-50 px-2 py-1.5 rounded">{csvError}</p>
+      )}
+
+      {/* Column classification — only shown when CSV has multiple columns */}
+      {showColumnToggles && (
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium text-gray-600">欄位設定</p>
+            <p className="text-xs text-gray-400">選擇分析維度</p>
+          </div>
+          <div className="space-y-1">
+            {columnMeta.map(cm => (
+              <button
+                key={cm.key}
+                onClick={() => onToggleColumn(cm.key)}
+                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs transition-colors ${
+                  cm.isMetric
+                    ? 'bg-blue-50 border border-blue-200 text-blue-700'
+                    : 'bg-gray-50 border border-gray-200 text-gray-400'
+                }`}
+              >
+                <span className="font-medium truncate">{cm.key}</span>
+                <span className={`text-xs shrink-0 ml-2 ${cm.isMetric ? 'text-blue-500' : 'text-gray-300'}`}>
+                  {cm.isMetric ? '✓ 分析維度' : '識別欄位'}
+                </span>
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-gray-400">
+            至少需選 2 個分析維度。識別欄位（ID、日期等）不會進入 AI 分析。
+          </p>
+        </div>
       )}
     </div>
   )

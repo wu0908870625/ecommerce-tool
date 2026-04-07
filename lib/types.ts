@@ -42,9 +42,22 @@ export interface CategoryTemplate {
   }>
 }
 
+export interface ColumnMeta {
+  key: string
+  isMetric: boolean  // user-tagged as analysis dimension (vs identifier/date)
+}
+
+export interface DataRange {
+  xMin: number
+  xMax: number
+  yMin: number
+  yMax: number
+}
+
 export interface QuadrantState {
   products: Product[]
   columns: string[]
+  columnMeta: ColumnMeta[]
   axisConfig: AxisConfig
   threshold: QuadrantThreshold
   categoryName: string

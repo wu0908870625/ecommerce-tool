@@ -1,10 +1,33 @@
-import { Product } from './types'
+import { Product, ColumnMeta } from './types'
 import { generateProductId } from './quadrant-logic'
 
 export interface ParseResult {
   products: Product[]
-  columns: string[]
+  columnMetas: ColumnMeta[]
   error?: string
+}
+
+// Patterns that indicate a column is an identifier/date, not a metric
+const IDENTIFIER_PATTERNS = [
+  /id$/i, /^id$/i, /編號/, /序號/, /^no$/i,
+  /日期/, /date/i, /時間/, /time/i,
+  /^年$/, /^月$/, /^日$/,
+  /名稱/, /品名/, /name/i,
+]
+
+function isLikelyIdentifier(colName: string, values: (string | number)[]): boolean {
+  // Name-based heuristic
+  if (IDENTIFIER_PATTERNS.some(p => p.test(colName))) return true
+
+  // Value-based heuristic: all integers and max > 100 → likely ID or date
+  const nums = values.filter(v => typeof v === 'number') as number[]
+  if (nums.length > 0) {
+    const allIntegers = nums.every(v => Number.isInteger(v))
+    const maxVal = Math.max(...nums)
+    if (allIntegers && maxVal > 100) return true
+  }
+
+  return false
 }
 
 function detectEncoding(buffer: ArrayBuffer): string {
@@ -57,12 +80,12 @@ function decodeBuffer(buffer: ArrayBuffer): string {
 function parseCSVText(text: string): ParseResult {
   const lines = text.trim().split(/\r?\n/)
   if (lines.length < 2) {
-    return { products: [], columns: [], error: 'CSV 格式錯誤：需要至少一行標題和一行資料' }
+    return { products: [], columnMetas: [], error: 'CSV 格式錯誤：需要至少一行標題和一行資料' }
   }
 
   const headers = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, ''))
   if (headers.length < 2) {
-    return { products: [], columns: [], error: 'CSV 格式錯誤：需要至少兩個欄位' }
+    return { products: [], columnMetas: [], error: 'CSV 格式錯誤：需要至少兩個欄位' }
   }
 
   const products: Product[] = []
@@ -89,22 +112,45 @@ function parseCSVText(text: string): ParseResult {
   }
 
   if (products.length < 4) {
-    return { products: [], columns: [], error: '至少需要 4 個商品才能產生象限分析' }
+    return { products: [], columnMetas: [], error: '至少需要 4 個商品才能產生象限分析' }
   }
   if (products.length > 50) {
-    return { products: [], columns: [], error: '最多支援 50 個商品' }
+    return { products: [], columnMetas: [], error: '最多支援 50 個商品' }
   }
 
-  const numericColumns = headers.filter((h, idx) => {
+  // All numeric columns (excluding name column at idx 0)
+  const numericHeaders = headers.filter((h, idx) => {
     if (idx === 0) return false
     return products.some(p => typeof p[h] === 'number')
   })
 
-  if (numericColumns.length < 2) {
-    return { products: [], columns: [], error: 'CSV 需要至少兩個數值欄位作為分析維度' }
+  if (numericHeaders.length < 1) {
+    return { products: [], columnMetas: [], error: 'CSV 需要至少一個數值欄位作為分析維度' }
   }
 
-  return { products, columns: numericColumns }
+  // Build ColumnMeta with auto-detection
+  const columnMetas: ColumnMeta[] = numericHeaders.map(h => {
+    const values = products.map(p => p[h])
+    return {
+      key: h,
+      isMetric: !isLikelyIdentifier(h, values),
+    }
+  })
+
+  const metricCount = columnMetas.filter(c => c.isMetric).length
+  if (metricCount < 2) {
+    // Force first two non-identifier columns to be metrics if not enough detected
+    let forced = 0
+    for (const cm of columnMetas) {
+      if (!cm.isMetric && forced < 2 - metricCount) {
+        cm.isMetric = true
+        forced++
+      }
+      if (forced >= 2 - metricCount) break
+    }
+  }
+
+  return { products, columnMetas }
 }
 
 export async function parseCSVFile(file: File): Promise<ParseResult> {
@@ -116,7 +162,7 @@ export async function parseCSVFile(file: File): Promise<ParseResult> {
       resolve(parseCSVText(text))
     }
     reader.onerror = () => {
-      resolve({ products: [], columns: [], error: '檔案讀取失敗' })
+      resolve({ products: [], columnMetas: [], error: '檔案讀取失敗' })
     }
     reader.readAsArrayBuffer(file)
   })

@@ -12,6 +12,8 @@ export default function Home() {
   const {
     products,
     columns,
+    columnMeta,
+    dataRange,
     axisConfig,
     setAxisConfig,
     threshold,
@@ -24,6 +26,7 @@ export default function Home() {
     addProduct,
     updateProduct,
     deleteProduct,
+    toggleColumnMetric,
     setProductsAndColumns,
     runAnalysis,
   } = useQuadrantAnalysis()
@@ -53,10 +56,12 @@ export default function Home() {
           <DataInput
             products={products}
             columns={columns}
+            columnMeta={columnMeta}
             onAdd={addProduct}
             onUpdate={updateProduct}
             onDelete={deleteProduct}
             onCSVLoad={setProductsAndColumns}
+            onToggleColumn={toggleColumnMetric}
           />
 
           <hr className="border-gray-100" />
@@ -65,6 +70,7 @@ export default function Home() {
             columns={columns}
             axisConfig={axisConfig}
             threshold={threshold}
+            dataRange={dataRange}
             onAxisChange={setAxisConfig}
             onThresholdChange={setThreshold}
           />

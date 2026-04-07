@@ -1,7 +1,7 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
-import { Product, AxisConfig, QuadrantThreshold, AIAnalysis, QuadrantState } from '@/lib/types'
+import { useState, useEffect, useCallback, useMemo } from 'react'
+import { Product, AxisConfig, QuadrantThreshold, AIAnalysis, QuadrantState, ColumnMeta, DataRange } from '@/lib/types'
 import { generateProductId } from '@/lib/quadrant-logic'
 
 const STORAGE_KEY = 'ecommerce-quadrant-state'
@@ -13,7 +13,23 @@ const DEFAULT_PRODUCTS: Product[] = [
   { id: generateProductId(), name: '商品 D', 銷售量: 6, 評分: 4.0 },
 ]
 
-const DEFAULT_COLUMNS = ['銷售量', '評分']
+const DEFAULT_COLUMN_META: ColumnMeta[] = [
+  { key: '銷售量', isMetric: true },
+  { key: '評分', isMetric: true },
+]
+
+function computeMedian(values: number[]): number {
+  if (values.length === 0) return 5
+  const sorted = [...values].sort((a, b) => a - b)
+  const mid = Math.floor(sorted.length / 2)
+  return sorted.length % 2 === 0
+    ? (sorted[mid - 1] + sorted[mid]) / 2
+    : sorted[mid]
+}
+
+function getNumericValues(products: Product[], col: string): number[] {
+  return products.map(p => p[col]).filter(v => typeof v === 'number' && !isNaN(v as number)) as number[]
+}
 
 function loadFromStorage(): Partial<QuadrantState> {
   if (typeof window === 'undefined') return {}
@@ -29,7 +45,7 @@ function loadFromStorage(): Partial<QuadrantState> {
 function saveToStorage(state: Partial<QuadrantState>) {
   if (typeof window === 'undefined') return
   try {
-    const { aiAnalysis, isAnalyzing, analysisError, ...rest } = state
+    const { aiAnalysis, isAnalyzing, analysisError, ...rest } = state as QuadrantState
     localStorage.setItem(STORAGE_KEY, JSON.stringify(rest))
   } catch {
     // Storage full or unavailable — silently ignore
@@ -38,8 +54,8 @@ function saveToStorage(state: Partial<QuadrantState>) {
 
 export function useQuadrantAnalysis() {
   const [products, setProducts] = useState<Product[]>(DEFAULT_PRODUCTS)
-  const [columns, setColumns] = useState<string[]>(DEFAULT_COLUMNS)
-  const [axisConfig, setAxisConfig] = useState<AxisConfig>({ xAxis: '評分', yAxis: '銷售量' })
+  const [columnMeta, setColumnMeta] = useState<ColumnMeta[]>(DEFAULT_COLUMN_META)
+  const [axisConfig, setAxisConfigRaw] = useState<AxisConfig>({ xAxis: '評分', yAxis: '銷售量' })
   const [threshold, setThreshold] = useState<QuadrantThreshold>({ x: 5.0, y: 5.0 })
   const [categoryName, setCategoryName] = useState('3C 電子')
   const [aiAnalysis, setAiAnalysis] = useState<AIAnalysis | null>(null)
@@ -47,16 +63,40 @@ export function useQuadrantAnalysis() {
   const [analysisError, setAnalysisError] = useState<string | null>(null)
   const [hydrated, setHydrated] = useState(false)
 
+  // Derived: metric columns only (what axis selectors and AI see)
+  const metricColumns = useMemo(
+    () => columnMeta.filter(c => c.isMetric).map(c => c.key),
+    [columnMeta]
+  )
+
+  // All numeric columns (for the toggle UI)
+  const allNumericColumns = useMemo(
+    () => columnMeta.map(c => c.key),
+    [columnMeta]
+  )
+
+  // Data range for current axes (drives slider min/max)
+  const dataRange: DataRange = useMemo(() => {
+    const xVals = getNumericValues(products, axisConfig.xAxis)
+    const yVals = getNumericValues(products, axisConfig.yAxis)
+    return {
+      xMin: xVals.length ? Math.floor(Math.min(...xVals)) : 0,
+      xMax: xVals.length ? Math.ceil(Math.max(...xVals)) : 10,
+      yMin: yVals.length ? Math.floor(Math.min(...yVals)) : 0,
+      yMax: yVals.length ? Math.ceil(Math.max(...yVals)) : 10,
+    }
+  }, [products, axisConfig])
+
   // Restore from localStorage on mount
   useEffect(() => {
     const saved = loadFromStorage()
     if (saved.products && saved.products.length > 0) {
       setProducts(saved.products)
     }
-    if (saved.columns && saved.columns.length > 0) {
-      setColumns(saved.columns)
+    if (saved.columnMeta && saved.columnMeta.length > 0) {
+      setColumnMeta(saved.columnMeta)
     }
-    if (saved.axisConfig) setAxisConfig(saved.axisConfig)
+    if (saved.axisConfig) setAxisConfigRaw(saved.axisConfig)
     if (saved.threshold) setThreshold(saved.threshold)
     if (saved.categoryName) setCategoryName(saved.categoryName)
     setHydrated(true)
@@ -65,16 +105,22 @@ export function useQuadrantAnalysis() {
   // Auto-save on change
   useEffect(() => {
     if (!hydrated) return
-    saveToStorage({ products, columns, axisConfig, threshold, categoryName })
-  }, [products, columns, axisConfig, threshold, categoryName, hydrated])
+    saveToStorage({ products, columns: metricColumns, columnMeta, axisConfig, threshold, categoryName } as QuadrantState)
+  }, [products, columnMeta, metricColumns, axisConfig, threshold, categoryName, hydrated])
+
+  // Axis change: clear old analysis
+  const setAxisConfig = useCallback((newConfig: AxisConfig) => {
+    setAxisConfigRaw(newConfig)
+    setAiAnalysis(null)
+  }, [])
 
   const addProduct = useCallback(() => {
     if (products.length >= 50) return
     const newProduct: Product = { id: generateProductId(), name: `商品 ${products.length + 1}` }
-    columns.forEach(col => { newProduct[col] = 5 })
+    metricColumns.forEach(col => { newProduct[col] = 5 })
     setProducts(prev => [...prev, newProduct])
     setAiAnalysis(null)
-  }, [products.length, columns])
+  }, [products.length, metricColumns])
 
   const updateProduct = useCallback((id: string, field: string, value: string | number) => {
     setProducts(prev =>
@@ -88,12 +134,31 @@ export function useQuadrantAnalysis() {
     setAiAnalysis(null)
   }, [])
 
-  const setProductsAndColumns = useCallback((newProducts: Product[], newColumns: string[]) => {
+  const toggleColumnMetric = useCallback((key: string) => {
+    setColumnMeta(prev => {
+      const updated = prev.map(c => c.key === key ? { ...c, isMetric: !c.isMetric } : c)
+      // Always keep at least 2 metric columns
+      const metricsAfter = updated.filter(c => c.isMetric)
+      if (metricsAfter.length < 2) return prev
+      return updated
+    })
+    setAiAnalysis(null)
+  }, [])
+
+  const setProductsAndColumns = useCallback((newProducts: Product[], newColumnMetas: ColumnMeta[]) => {
     setProducts(newProducts)
-    setColumns(newColumns)
-    if (newColumns.length >= 2) {
-      setAxisConfig({ xAxis: newColumns[0], yAxis: newColumns[1] })
-      setThreshold({ x: 5.0, y: 5.0 })
+    setColumnMeta(newColumnMetas)
+
+    const metrics = newColumnMetas.filter(c => c.isMetric).map(c => c.key)
+    if (metrics.length >= 2) {
+      setAxisConfigRaw({ xAxis: metrics[0], yAxis: metrics[1] })
+      // Auto-set threshold to median of each axis column
+      const xVals = getNumericValues(newProducts, metrics[0])
+      const yVals = getNumericValues(newProducts, metrics[1])
+      setThreshold({
+        x: Math.round(computeMedian(xVals) * 10) / 10,
+        y: Math.round(computeMedian(yVals) * 10) / 10,
+      })
     }
     setAiAnalysis(null)
   }, [])
@@ -109,13 +174,25 @@ export function useQuadrantAnalysis() {
     const quadrantData = classifyProducts(products, axisConfig, threshold)
     const emptyQuadrants = getEmptyQuadrants(quadrantData)
 
+    // Only pass metric columns to AI — strip identifier columns
+    const filteredProducts = products.map(p => {
+      const filtered: Product = { id: p.id, name: p.name }
+      metricColumns.forEach(col => { filtered[col] = p[col] })
+      return filtered
+    })
+
     try {
       const result = await analyze({
         categoryName,
         axisConfig,
-        quadrantData,
+        quadrantData: {
+          topLeft: quadrantData.topLeft.map(p => ({ ...p, ...Object.fromEntries(metricColumns.map(c => [c, p[c]])) })),
+          topRight: quadrantData.topRight.map(p => ({ ...p, ...Object.fromEntries(metricColumns.map(c => [c, p[c]])) })),
+          bottomLeft: quadrantData.bottomLeft.map(p => ({ ...p, ...Object.fromEntries(metricColumns.map(c => [c, p[c]])) })),
+          bottomRight: quadrantData.bottomRight.map(p => ({ ...p, ...Object.fromEntries(metricColumns.map(c => [c, p[c]])) })),
+        },
         emptyQuadrants,
-        allProducts: products,
+        allProducts: filteredProducts,
       })
       setAiAnalysis(result)
     } catch (err) {
@@ -123,11 +200,14 @@ export function useQuadrantAnalysis() {
     } finally {
       setIsAnalyzing(false)
     }
-  }, [isAnalyzing, products, axisConfig, threshold, categoryName])
+  }, [isAnalyzing, products, axisConfig, threshold, categoryName, metricColumns])
 
   return {
     products,
-    columns,
+    columns: metricColumns,
+    columnMeta,
+    allNumericColumns,
+    dataRange,
     axisConfig,
     setAxisConfig,
     threshold,
@@ -140,6 +220,7 @@ export function useQuadrantAnalysis() {
     addProduct,
     updateProduct,
     deleteProduct,
+    toggleColumnMetric,
     setProductsAndColumns,
     runAnalysis,
   }
