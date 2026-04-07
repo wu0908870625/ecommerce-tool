@@ -42,9 +42,9 @@ export default function Home() {
       </header>
 
       {/* Main content */}
-      <main className="flex flex-1 overflow-hidden">
-        {/* Left sidebar — 30% */}
-        <aside className="w-72 flex-shrink-0 bg-white border-r border-gray-200 overflow-y-auto p-4 space-y-5">
+      <main className="flex flex-col md:flex-row flex-1 overflow-auto md:overflow-hidden">
+        {/* Left sidebar */}
+        <aside className="w-full md:w-72 md:flex-shrink-0 bg-white border-b md:border-b-0 md:border-r border-gray-200 md:overflow-y-auto p-4 space-y-5">
           <CategoryTemplates
             categoryName={categoryName}
             onCategoryChange={setCategoryName}
@@ -76,8 +76,8 @@ export default function Home() {
           />
         </aside>
 
-        {/* Main area — 70% */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        {/* Main area */}
+        <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-4 md:space-y-6">
           {/* Chart section */}
           <div className="bg-white rounded-lg border border-gray-200 p-5">
             <div className="flex items-center justify-between mb-4">
