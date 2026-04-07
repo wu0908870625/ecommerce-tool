@@ -1,36 +1,128 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 台灣電商選品分析工具
 
-## Getting Started
+一個為電商賣家打造的選品輔助工具，透過四象限圖視覺化商品數據分佈，並以 AI 解讀市場機會，幫助你做出更有依據的選品決策。
 
-First, run the development server:
+---
+
+## 工具特色
+
+### 四象限圖視覺化
+將任意兩個商品指標（如評分 vs 銷量、毛利率 vs 搜尋量）映射到四象限圖，一眼看出哪些商品是潛力黑馬、哪些已是市場紅海、哪些應該考慮下架。
+
+### CSV 批量匯入
+支援從電商後台匯出的 CSV 檔案（UTF-8 / Big5 編碼皆可），自動辨識數字欄位為分析維度，ID、日期等識別欄位不會干擾圖表或 AI 分析。
+
+### 彈性欄位設定
+匯入 CSV 後可手動切換每個欄位的角色——「分析維度」（進入圖表與 AI）或「識別欄位」（僅供對照），確保分析結果精準。
+
+### 動態象限分界線
+X / Y 軸的分界點可用滑桿自由調整，系統會根據實際資料範圍自動設定初始值（中位數），避免數據都擠在同一象限。
+
+### AI 選品建議（由 Claude 驅動）
+一鍵產生 AI 分析，涵蓋：
+- 市場概況
+- 各象限商品解讀
+- 市場缺口識別
+- 具體選品行動建議
+
+### 品類模板
+內建多個電商品類的常用分析維度預設（美妝、3C、服飾等），快速套用，省去從頭設定的時間。
+
+---
+
+## 使用流程
+
+### 步驟一：選擇品類模板
+從左側「品類模板」選擇最接近你商品的品類，系統會自動帶入適合的分析維度（X 軸、Y 軸）。若找不到合適的品類，也可以在後續步驟手動指定欄位。
+
+### 步驟二：匯入商品數據
+
+**方式 A — 手動新增**
+點擊「+ 新增商品」，逐筆輸入商品名稱與各項指標數值（最多 50 筆）。
+
+**方式 B — 上傳 CSV**
+將電商後台匯出的商品報表（CSV）拖曳或點擊上傳。系統會自動：
+- 解析所有欄位
+- 識別 ID、日期等非分析欄位並標記為「識別欄位」
+- 保留數字型欄位作為分析維度
+
+上傳後，可在「欄位設定」區塊手動調整每個欄位的角色。
+
+### 步驟三：設定分析維度
+從下拉選單選擇 X 軸與 Y 軸要對應的欄位，並用滑桿拖曳調整象限分界線的位置。
+
+- 分界線預設落在資料的中位數
+- 可直接在數字輸入框輸入精確數值
+
+### 步驟四：解讀四象限圖
+圖表會即時更新，商品依所在象限顯示不同顏色：
+
+| 象限 | 顏色 | 含義 |
+|------|------|------|
+| 右上（高 X、高 Y）| 綠色 | 雙高商品，市場主力 |
+| 左上（低 X、高 Y）| 紅色 | 高潛力但競爭弱，值得深耕 |
+| 右下（高 X、低 Y）| 藍色 | 高競爭但表現平淡，需觀察 |
+| 左下（低 X、低 Y）| 黃色 | 雙低商品，考慮調整策略 |
+
+圖表下方的色標籤列出所有商品名稱，方便快速對照。
+
+### 步驟五：產生 AI 分析
+商品數量達 4 筆以上後，點擊「產生分析」，AI 會根據目前的象限分佈輸出：
+- 整體市場概況
+- 各象限的商品機會解讀
+- 市場缺口分析
+- 具體選品建議
+
+---
+
+## 本地開發
+
+### 環境需求
+- Node.js 18+
+- Anthropic API Key（[申請連結](https://console.anthropic.com/)）
+
+### 安裝與啟動
 
 ```bash
+# 安裝依賴
+npm install
+
+# 設定環境變數
+cp .env.example .env.local
+# 編輯 .env.local，填入你的 ANTHROPIC_API_KEY
+
+# 啟動開發伺服器
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+開啟 [http://localhost:3000](http://localhost:3000) 即可使用。
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### 環境變數
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| 變數名稱 | 說明 |
+|---------|------|
+| `ANTHROPIC_API_KEY` | Anthropic API 金鑰，格式為 `sk-ant-...` |
 
-## Learn More
+---
 
-To learn more about Next.js, take a look at the following resources:
+## 技術架構
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- **框架**：Next.js 16（App Router）
+- **語言**：TypeScript
+- **樣式**：Tailwind CSS
+- **圖表**：Recharts
+- **AI**：Anthropic Claude API（claude-opus-4-5）
+- **部署**：Vercel
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+---
 
-## Deploy on Vercel
+## 使用情境範例
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+**情境 1：蝦皮賣家評估新品**
+將過去三個月的銷售報表匯出為 CSV，以「評分」vs「銷量」建立象限圖，快速找出評分高但銷量還低的潛力商品，決定是否加碼備貨或投廣告。
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+**情境 2：品牌商分析競品**
+手動輸入市場上 15 個競品，以「市場佔有率」vs「毛利空間」作為維度，識別右上象限的強競對手與左上象限的藍海機會。
+
+**情境 3：選品團隊週會報告**
+利用 AI 分析輸出的市場缺口與建議，直接作為選品週會的分析素材，省去人工整理時間。
