@@ -40,7 +40,17 @@ export default function AIAnalysis({ analysis, isLoading, error, onGenerate, has
       </div>
 
       {!hasEnoughProducts && !analysis && !isLoading && (
-        <p className="text-xs text-gray-400 text-center py-4">至少需要 4 個商品才能產生分析</p>
+        <div className="flex flex-col items-center justify-center py-8 text-center space-y-1">
+          <p className="text-sm text-gray-400">至少需要 4 個商品</p>
+          <p className="text-xs text-gray-300">在左側新增商品或上傳 CSV 後即可產生分析</p>
+        </div>
+      )}
+
+      {hasEnoughProducts && !analysis && !isLoading && !error && (
+        <div className="flex flex-col items-center justify-center py-8 text-center space-y-1">
+          <p className="text-sm text-gray-500">已準備好分析</p>
+          <p className="text-xs text-gray-400">按下「產生分析」讓 AI 解讀象限分佈與選品機會</p>
+        </div>
       )}
 
       {isLoading && <Skeleton />}
