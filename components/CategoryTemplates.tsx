@@ -14,7 +14,10 @@ export default function CategoryTemplates({ categoryName, onCategoryChange, onTe
 
   return (
     <div className="space-y-2">
-      <label className="block text-sm font-medium text-gray-700">品類</label>
+      <div className="flex items-center gap-2">
+        <span className="text-xs font-semibold text-blue-600 bg-blue-50 rounded px-1.5 py-0.5">01</span>
+        <label className="text-sm font-semibold text-gray-700">品類</label>
+      </div>
       <select
         value={categoryName}
         onChange={e => onCategoryChange(e.target.value)}

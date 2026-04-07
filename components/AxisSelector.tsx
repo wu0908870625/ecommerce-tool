@@ -17,7 +17,10 @@ export default function AxisSelector({ columns, axisConfig, threshold, dataRange
 
   return (
     <div className="space-y-3">
-      <h2 className="text-sm font-semibold text-gray-700">分析維度</h2>
+      <div className="flex items-center gap-2">
+        <span className="text-xs font-semibold text-blue-600 bg-blue-50 rounded px-1.5 py-0.5">03</span>
+        <h2 className="text-sm font-semibold text-gray-700">分析維度</h2>
+      </div>
 
       <div className="grid grid-cols-2 gap-2">
         <div>
