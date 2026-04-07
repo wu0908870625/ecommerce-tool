@@ -12,6 +12,9 @@ export async function POST(request: NextRequest) {
   if (!apiKey) {
     return NextResponse.json({ error: '未設定 ANTHROPIC_API_KEY 環境變數' }, { status: 500 })
   }
+  if (!/^sk-ant-[A-Za-z0-9_-]+$/.test(apiKey)) {
+    return NextResponse.json({ error: 'ANTHROPIC_API_KEY 格式錯誤，請確認已設定正確的 API Key（格式：sk-ant-...）' }, { status: 500 })
+  }
 
   let body: {
     categoryName: string
