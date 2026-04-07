@@ -69,10 +69,17 @@ export default function QuadrantChart({ products, axisConfig, threshold }: Props
 
   const allX = data.map(d => d.x)
   const allY = data.map(d => d.y)
-  const minX = Math.max(1, Math.floor(Math.min(...allX) - 0.5))
-  const maxX = Math.min(10, Math.ceil(Math.max(...allX) + 0.5))
-  const minY = Math.max(1, Math.floor(Math.min(...allY) - 0.5))
-  const maxY = Math.min(10, Math.ceil(Math.max(...allY) + 0.5))
+  // Domain expands 10% beyond data range, not clamped to 1-10
+  const rawMinX = Math.min(...allX, threshold.x)
+  const rawMaxX = Math.max(...allX, threshold.x)
+  const rawMinY = Math.min(...allY, threshold.y)
+  const rawMaxY = Math.max(...allY, threshold.y)
+  const padX = (rawMaxX - rawMinX) * 0.12 || 1
+  const padY = (rawMaxY - rawMinY) * 0.12 || 1
+  const minX = Math.floor(rawMinX - padX)
+  const maxX = Math.ceil(rawMaxX + padX)
+  const minY = Math.floor(rawMinY - padY)
+  const maxY = Math.ceil(rawMaxY + padY)
 
   return (
     <div id="quadrant-chart" className="w-full h-full">
@@ -105,7 +112,10 @@ export default function QuadrantChart({ products, axisConfig, threshold }: Props
           <Tooltip content={<CustomTooltip />} />
           <ReferenceLine x={threshold.x} stroke="#6B7280" strokeDasharray="4 4" strokeWidth={1.5} />
           <ReferenceLine y={threshold.y} stroke="#6B7280" strokeDasharray="4 4" strokeWidth={1.5} />
-          <Scatter data={data} isAnimationActive={false}>
+          <Scatter data={data} isAnimationActive={false} shape={(props: Record<string, number>) => {
+            const { cx, cy } = props
+            return <circle cx={cx} cy={cy} r={8} fill={props.fill} fillOpacity={0.85} stroke="white" strokeWidth={1.5} />
+          }}>
             {data.map((entry, idx) => {
               const q = getQuadrant(entry.x, entry.y, threshold)
               const colorMap = {
@@ -114,7 +124,7 @@ export default function QuadrantChart({ products, axisConfig, threshold }: Props
                 bottomLeft: '#eab308',
                 bottomRight: '#3b82f6',
               }
-              return <Cell key={idx} fill={colorMap[q]} fillOpacity={0.8} />
+              return <Cell key={idx} fill={colorMap[q]} />
             })}
           </Scatter>
         </ScatterChart>
